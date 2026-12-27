@@ -283,8 +283,13 @@ EncodedImage VisionEncoderGemma4::encode_with_config(const ov::Tensor& image, co
 
     const size_t output_tokens = output_shape.size() == 3 ? output_shape[1] : output_shape[0];
     const size_t hidden_size = output_shape.size() == 3 ? output_shape[2] : output_shape[1];
-    const size_t num_valid_soft_tokens =
-        get_num_valid_soft_tokens(patch_config, output_tokens, num_patches_h, num_patches_w);
+    size_t num_valid_soft_tokens = get_num_valid_soft_tokens(patch_config, output_tokens, num_patches_h, num_patches_w);
+    // A static output is padded to max_soft_tokens rows, the image's first.
+    if (patch_config.mode == PatchExtractionMode::UnmergedPatches &&
+        encoder.get_compiled_model().output().get_partial_shape().is_static()) {
+        num_valid_soft_tokens =
+            num_patches_h * num_patches_w / (config.pooling_kernel_size * config.pooling_kernel_size);
+    }
     OPENVINO_ASSERT(num_valid_soft_tokens <= output_tokens,
                     "Gemma4 valid soft token count ",
                     num_valid_soft_tokens,
