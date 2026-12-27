@@ -179,6 +179,9 @@ protected:
     /// Used by models with separate video processor (e.g. Qwen3-VL).
     VideoProcessorConfig m_video_processor_config;
 
+    /// @brief The vision embeddings model runs in an NPU custom-op kernel.
+    bool m_has_npu_kernel = false;
+
     void resolve_processor_configs(const std::filesystem::path& config_dir_path);
     
     VisionEncoder() = default;

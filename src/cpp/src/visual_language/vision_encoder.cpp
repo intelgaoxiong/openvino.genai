@@ -43,6 +43,7 @@ VisionEncoder::VisionEncoder(const VLMModelSource& source, const std::string& de
     if (device == "AUTO") {
         const auto model = source.read_model("vision_embeddings");
         if (model->has_rt_info("npu_kernel", "config")) {
+            m_has_npu_kernel = true;
             vision_device = "NPU";
             vision_properties = utils::get_model_properties(properties, "vision_embeddings", vision_device);
             const auto config = source.get_config_dir() / model->get_rt_info<std::string>("npu_kernel", "config");
