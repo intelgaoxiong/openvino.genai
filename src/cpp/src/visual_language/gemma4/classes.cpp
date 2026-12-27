@@ -140,9 +140,11 @@ PatchExtractionConfig get_patch_extraction_config(const ov::genai::ProcessorConf
 size_t get_num_valid_soft_tokens(const PatchExtractionConfig& patch_config,
                                  size_t output_tokens,
                                  size_t num_patches_h,
-                                 size_t num_patches_w) {
+                                 size_t num_patches_w,
+                                 size_t pooling_kernel_size) {
     if (patch_config.mode == PatchExtractionMode::UnmergedPatches) {
-        return output_tokens;
+        // A static-shape vision model returns rows for max_soft_tokens; the image's are first.
+        return std::min(output_tokens, num_patches_h * num_patches_w / (pooling_kernel_size * pooling_kernel_size));
     }
     return num_patches_h * num_patches_w;
 }
@@ -283,8 +285,11 @@ EncodedImage VisionEncoderGemma4::encode_with_config(const ov::Tensor& image, co
 
     const size_t output_tokens = output_shape.size() == 3 ? output_shape[1] : output_shape[0];
     const size_t hidden_size = output_shape.size() == 3 ? output_shape[2] : output_shape[1];
-    const size_t num_valid_soft_tokens =
-        get_num_valid_soft_tokens(patch_config, output_tokens, num_patches_h, num_patches_w);
+    const size_t num_valid_soft_tokens = get_num_valid_soft_tokens(patch_config,
+                                                                   output_tokens,
+                                                                   num_patches_h,
+                                                                   num_patches_w,
+                                                                   config.pooling_kernel_size);
     OPENVINO_ASSERT(num_valid_soft_tokens <= output_tokens,
                     "Gemma4 valid soft token count ",
                     num_valid_soft_tokens,

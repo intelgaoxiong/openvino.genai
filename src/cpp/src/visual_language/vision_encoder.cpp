@@ -37,9 +37,19 @@
 namespace ov::genai {
 
 VisionEncoder::VisionEncoder(const VLMModelSource& source, const std::string& device, const ov::AnyMap properties) {
-    auto compiled_model = source.compile_model("vision_embeddings",
-                                               device,
-                                               utils::get_model_properties(properties, "vision_embeddings", device));
+    std::string vision_device = device;
+    auto vision_properties = utils::get_model_properties(properties, "vision_embeddings", device);
+    // An NPU pipeline places the embedding models on AUTO(CPU); a vision model with an NPU kernel runs on the NPU.
+    if (device == "AUTO") {
+        const auto model = source.read_model("vision_embeddings");
+        if (model->has_rt_info("npu_kernel", "config")) {
+            vision_device = "NPU";
+            vision_properties = utils::get_model_properties(properties, "vision_embeddings", vision_device);
+            const auto config = source.get_config_dir() / model->get_rt_info<std::string>("npu_kernel", "config");
+            vision_properties.insert_or_assign("OV_CUSTOM_KERNEL_CONFIG_PATH", config.string());
+        }
+    }
+    auto compiled_model = source.compile_model("vision_embeddings", vision_device, vision_properties);
     ov::genai::utils::print_compiled_model_properties(compiled_model, "VLM vision embeddings model");
     m_ireq_queue_vision_encoder = std::make_unique<CircularBufferQueue<ov::InferRequest>>(
         compiled_model.get_property(ov::optimal_number_of_infer_requests),
